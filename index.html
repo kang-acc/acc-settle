@@ -467,7 +467,7 @@ html.pm-on #rName, html.pm-on #rPhone { -webkit-text-security: disc; }
   </details>
 
   <div class="row"><button value="close" class="pri">닫기</button></div>
-  <div class="hint" style="text-align:center;margin-top:10px">악세정산 V16 · 문자 결과를 예약 줄에 (✅ 확인됨)</div>
+  <div class="hint" style="text-align:center;margin-top:10px">악세정산 V17 · 공개 코드에서 직원 이메일 숨김</div>
 </form></dialog>
 
 <dialog id="instDlg"><form method="dialog" class="sheet">
@@ -1862,7 +1862,9 @@ $('#relayTestSend').onclick=async()=>{
 };
 $('#tplReset').onclick=()=>{ delete S.blockTpl; delete S.totTpl; delete S.gap; $('#tplRow').hidden=true; save(); update(); fillSummaries(); toast('기본 모양으로 되돌렸어요'); };
 // 👑 매장 삭제는 총관리자만 (강CRM 총관리자와 같은 계정) — 이 폰의 어느 매장이든 🔗 강CRM 연결에 총관리자로 로그인돼 있어야 함
-const ACC_ADMINS=['a44443353@gmail.com','phoneplace0070@gmail.com'];
+// 🔒 공개 코드에서 직원 이메일이 바로 읽히지 않게 섞어서 적어 둠 (열 때 원래 이메일로 · 진짜 잠금은 Firebase 보안 규칙)
+function emDec(b){ return atob(b).split('').map((c,i)=>String.fromCharCode(c.charCodeAt(0)^(13+i%7))).join(''); }
+const ACC_ADMINS=['bDo7JCUhIDg9T3d8c3phIGx/fA==','fWZgfnRif2xtaiAhJSNNaWJxeH49bmFi'].map(emDec);
 function accAdmin(){
   if(!window.KCRM) return '';
   for(const s of G.stores){ const e=String(KCRM.email(s.id)||'').toLowerCase(); if(ACC_ADMINS.includes(e)) return e; }
@@ -2262,8 +2264,9 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebas
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
 import { getFirestore, doc, getDoc, setDoc, collection, query, where, getDocs, runTransaction } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 const CFG = { apiKey: "AIzaSyCEtd4aYZtxF7RTciLDHEc9oSReCE4_1rk", authDomain: "phoneplace-db.firebaseapp.com", projectId: "phoneplace-db", storageBucket: "phoneplace-db.firebasestorage.app", messagingSenderId: "677969361393", appId: "1:677969361393:web:0f05a20ead3d575e1d6c50" };
-const STAFF = ['hogyu0921@gmail.com', 'a44443353@gmail.com', 'phoneplace0070@gmail.com'];   // 예전 고정 목록 (V10부터는 강CRM 설정 → 직원 계정 목록을 봐요 · 실제 막는 건 Firebase 보안 규칙)
-const ADMINS = ['a44443353@gmail.com', 'phoneplace0070@gmail.com'];
+const emDecM = (b) => atob(b).split('').map((c, i) => String.fromCharCode(c.charCodeAt(0) ^ (13 + i % 7))).join('');   // 🔒 섞어 둔 이메일 → 원래대로
+const STAFF = ['ZWFoaWQiKj8/T3d8c3phIGx/fA==', 'bDo7JCUhIDg9T3d8c3phIGx/fA==', 'fWZgfnRif2xtaiAhJSNNaWJxeH49bmFi'].map(emDecM);   // 예전 고정 목록 (V10부터는 강CRM 설정 → 직원 계정 목록을 봐요 · 실제 막는 건 Firebase 보안 규칙)
+const ADMINS = ['bDo7JCUhIDg9T3d8c3phIGx/fA==', 'fWZgfnRif2xtaiAhJSNNaWJxeH49bmFi'].map(emDecM);
 // 👤 강CRM '직원 계정' 목록에 있는 계정인지 (총관리자는 항상 · 목록이 아직 없으면 예전 고정 목록)
 async function staffOk(db, em) {
   if (ADMINS.includes(em)) return true;
