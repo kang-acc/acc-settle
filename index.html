@@ -435,7 +435,7 @@ html.pm-on #rName, html.pm-on #rPhone { -webkit-text-security: disc; }
       <textarea id="tplArr" rows="6"></textarea>
       <label for="tplRem">다시 안내 문구 (이 매장)</label>
       <textarea id="tplRem" rows="6"></textarea>
-      <div class="hint">바꿔 쓰는 말: {이름} {매장} {품목} {담당자} {담당번호} · 담당자는 예약 받은 사람이고, 번호는 강CRM 직원 공용 명함에서 가져와요. 번호가 없으면 그 자리는 비워요. 명함 링크는 문구 뒤에 붙어요.</div>
+      <div class="hint">바꿔 쓰는 말: {이름} {매장} {품목}(모델명만 · 예: A366 · S26) {품목전체}(품목 이름 그대로) {담당자} {담당번호} · 담당자는 예약 받은 사람이고, 번호는 강CRM 직원 공용 명함에서 가져와요. 번호가 없으면 그 자리는 비워요. 명함 링크는 문구 뒤에 붙어요.</div>
       <button type="button" class="ghost" id="tplArrReset" style="margin-top:6px;width:100%">기본 문구로 되돌리기</button>
       <label for="relayPwIn">중계 서버 비밀번호 (문자·푸시 · 모든 매장 · 이 폰에만)</label>
       <input id="relayPwIn" type="password" autocomplete="off" placeholder="강CRM 설정의 중계 서버 비밀번호">
@@ -472,7 +472,7 @@ html.pm-on #rName, html.pm-on #rPhone { -webkit-text-security: disc; }
   </details>
 
   <div class="row"><button value="close" class="pri">닫기</button></div>
-  <div class="hint" style="text-align:center;margin-top:10px">악세정산 V18 · 강CRM 아이디로도 로그인</div>
+  <div class="hint" style="text-align:center;margin-top:10px">악세정산 V19 · 도착 문자에 모델명만</div>
 </form></dialog>
 
 <dialog id="instDlg"><form method="dialog" class="sheet">
@@ -1472,8 +1472,8 @@ $('#rPhone').addEventListener('input',e=>{ const d=e.target.value.replace(/\D/g,
    · 예약 → ✓ 주문완료 (주문 확정 때 ✅인 예약은 자동) → 📦 도착 · 문자 (미리보기 후 발송) → 🛍️ 찾아감 (강CRM 악세 예약 체크)
    · 문자는 강CRM과 같은 중계 서버 → 매장 폰(SMSGate)으로 · 보낸 문자는 강CRM 고객 카드 '보낸 문자'와 연락 기록에 남아요
    · 문구에는 예약 받은 담당자 이름·번호(직원 공용 명함)와 명함 링크만 · 번호를 모르면 비워요 (매장 번호는 안 넣음) */
-const ARR_TPL='{이름}님, {매장}입니다 😊\n예약하신 {품목} 도착했어요.\n편하실 때 들러서 찾아가세요!\n\n담당 {담당자} {담당번호}';
-const REM_TPL='{이름}님, {매장}입니다 😊\n예약하신 {품목} 매장에 도착해 있어요.\n편하실 때 찾아가세요!\n\n담당 {담당자} {담당번호}';
+const ARR_TPL='{이름}님, {매장}입니다 😊\n예약하신 {품목} 악세가 도착했어요.\n편하실 때 들러서 찾아가세요!\n\n담당 {담당자} {담당번호}';
+const REM_TPL='{이름}님, {매장}입니다 😊\n예약하신 {품목} 악세가 매장에 도착해 있어요.\n편하실 때 찾아가세요!\n\n담당 {담당자} {담당번호}';
 const MAIN_CARD='https://kanggun1983.github.io/', TEAM_CARD=MAIN_CARD+'team/';
 const RELAY_PW_KEY='acc-relay-pw';
 const relayPw=()=>{ try{ return localStorage.getItem(RELAY_PW_KEY)||''; }catch(e){ return ''; } };
@@ -1497,12 +1497,22 @@ function staffCard(name,info){
   return {label,phone,base:team_?TEAM_CARD:MAIN_CARD,qs:team_?'s='+sid:''};
 }
 const cardUrl=(sc,cardId)=>cardId?`${sc.base}?c=${encodeURIComponent(cardId)}${sc.qs?'&'+sc.qs:''}`:sc.base+(sc.qs?'?'+sc.qs:'');
+// 📱 V19 품목 이름에서 모델명만: '(공용)A366  연보라색 보테가 스타일' → 'A366' · 'S26 카드지갑케이스' → 'S26' · '갤럭시 S26 울트라 케이스' → 'S26 울트라' · 숫자 든 말이 없으면 그대로
+const MODEL_SUF=/^(프로맥스|프로|맥스|울트라|플러스|엣지|미니|에어|FE|Pro|Max|Ultra|Plus|Edge|mini|Air|\+)$/i;
+function accModel(text){
+  const full=String(text||'').trim(), w=full.replace(/^(\s*[(\[][^)\]]*[)\]])+/,'').trim().split(/\s+/).filter(Boolean);
+  let i=w.findIndex(x=>/^[A-Za-z가-힣+]+\d/.test(x));   /* 글자로 시작하고 숫자가 붙은 말 (25W · 2매 같은 건 빼고) */
+  if(i<0){ const k=w.findIndex((x,n)=>n>0&&/^\d{1,3}$/.test(x)&&/^(iPhone|아이폰|갤럭시|Galaxy|S|Z|A)$/i.test(w[n-1])); if(k<0) return full; return w[k-1]+' '+w[k]+(w[k+1]&&MODEL_SUF.test(w[k+1])?' '+w[k+1]:''); }
+  const m=w[i].match(/^[A-Za-z가-힣+]*?\d+(프로맥스|프로|울트라|플러스|맥스|엣지|미니|[A-Za-z+]*)/); const head=m?m[0]:w[i];
+  return head+(w[i+1]&&MODEL_SUF.test(w[i+1])&&head===w[i]?' '+w[i+1]:'');
+}
 function fillArr(tpl,g){
   let t=String(tpl||'');
   if(!g.sc.phone) t=t.replace(/[ \t]*\{담당번호\}/g,'');
   if(!g.sc.label) t=t.replace(/^[^\n]*\{담당자\}[^\n]*\n?/m,'');
   const items=g.items.map(r=>`${r.text}${r.qty>1?' '+r.qty+'개':''}`).join(', ');
-  t=t.replace(/\{이름\}/g,msgNameA(g.name)).replace(/\{매장\}/g,g.store).replace(/\{품목\}/g,items).replace(/\{담당자\}/g,g.sc.label).replace(/\{담당번호\}/g,g.sc.phone);
+  const models=[...new Set(g.items.map(r=>accModel(r.text)))].join(', ');   // 📱 V19 {품목} = 모델명만 (A366 · S26) · 전체 이름은 {품목전체}
+  t=t.replace(/\{이름\}/g,msgNameA(g.name)).replace(/\{매장\}/g,g.store).replace(/\{품목전체\}/g,items).replace(/\{품목\}/g,models).replace(/\{담당자\}/g,g.sc.label).replace(/\{담당번호\}/g,g.sc.phone);
   t=t.replace(/[ \t]+\n/g,'\n').replace(/\n{3,}/g,'\n\n').trim();
   if(cardOn()&&g.link) t+=`\n\n📇 ${g.sc.label||g.store} 명함\n${g.link}`;
   return t;
