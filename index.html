@@ -472,7 +472,7 @@ html.pm-on #rName, html.pm-on #rPhone { -webkit-text-security: disc; }
   </details>
 
   <div class="row"><button value="close" class="pri">닫기</button></div>
-  <div class="hint" style="text-align:center;margin-top:10px">악세정산 V19 · 도착 문자에 모델명만</div>
+  <div class="hint" style="text-align:center;margin-top:10px">악세정산 V20 · 강CRM 약속 완료 → 찾아감</div>
 </form></dialog>
 
 <dialog id="instDlg"><form method="dialog" class="sheet">
@@ -2058,6 +2058,14 @@ async function syncCrm(auto){
 }
 /* ---------- 📥 강CRM에서 잡은 악세 예약 → 이 매장 예약 목록 ---------- */
 let crmPulling=false, storesShared='';
+// ✅ V20 강CRM에서 '약속 완료'를 누르면 악세 예약 칸이 비고 완료 목록(promDone)으로 감 → 이 예약 품목이 그 완료 목록에 있고, 예약을 만든 뒤에 완료했으면 찾아감
+function crmDoneHit(p,r,solo){
+  if(!p||!Array.isArray(p.done)||!p.done.length) return false;
+  if(p.date&&p.memo&&!p.chk&&String(p.memo).split(' + ').some(sg=>sg===r.text||sg.startsWith(r.text+' · '))) return false;   // 강CRM에 아직 이 품목 예약이 살아 있음
+  const since=(Number(r.at)||0)-86400000;
+  return p.done.some(x=>{ const t=Date.parse(x.at); if(!isNaN(t)&&t<since) return false; if(solo&&!p.date) return true;   // 그 손님 진행 중 예약이 이것 하나뿐이고 강CRM 칸이 비었으면 (품목 이름을 고쳤어도)
+    return String(x.m||'').split(' + ').some(sg=>sg===r.text||sg.startsWith(r.text+' · ')||sg.trim()===String(r.text||'').trim()); });
+}
 async function pullCrm(quiet){
   if(crmPulling||!window.KCRM||$('#resvDlg').open) return; crmPulling=true;
   try{
@@ -2107,7 +2115,7 @@ async function pullCrm(quiet){
       const act=(st.data.resv||[]).filter(r=>(r.status==='ordered'||r.status==='arrived')&&okTel(r.phone)&&(r.crm||r.src==='crm'));
       if(!act.length) continue;
       let pk=null; try{ pk=await KCRM.peekAcc(st.id,[...new Set(act.map(r=>r.phone))]); }catch(e){ pk=null; }
-      if(pk) act.forEach(r=>{ const p=pk[r.phone]; if(p&&p.chk){ r.status='picked'; r.pickedAt=Date.now(); r.pickedVia='crm'; r.crmPicked='crm'; picked++; } });
+      if(pk) act.forEach(r=>{ const p=pk[r.phone]; if(p&&(p.chk||crmDoneHit(p,r,act.filter(x=>x.phone===r.phone).length===1&&!(st.data.resv||[]).some(x=>x!==r&&x.phone===r.phone&&stOf(x)==='wait')))){ r.status='picked'; r.pickedAt=Date.now(); r.pickedVia='crm'; r.crmPicked='crm'; picked++; } });
     }
     if(picked){ S=G.stores[G.cur].data; save(); renderResv(); if(!quiet) toast(`강CRM에서 찾아감 ${picked}건 반영`); }
     if(quietFix&&!(got||moved||gone)){ S=G.stores[G.cur].data; save(); renderResv(); }
@@ -2448,7 +2456,8 @@ window.KCRM = {
       let c = snap.exists() ? snap.data() : null, moved = '';
       if (!c) { const m = await movedCustomer(sl.db, id); if (m) { c = m.data; moved = m.id; } }
       if (!c) { out[raw] = null; continue; }
-      out[raw] = { ...(moved ? { movedTo: moved } : {}), date: String(c.promAccDate || '').slice(0, 10), memo: String(c.promAccMemo || ''), chk: !!c.promAccChk, store: c.promAccStore || '', deleted: !!c.deletedAt };
+      out[raw] = { ...(moved ? { movedTo: moved } : {}), date: String(c.promAccDate || '').slice(0, 10), memo: String(c.promAccMemo || ''), chk: !!c.promAccChk, store: c.promAccStore || '', deleted: !!c.deletedAt,
+        done: (Array.isArray(c.promDone) ? c.promDone : []).filter(x => x && x.k === 'Acc').slice(-12).map(x => ({ d: String(x.d || '').slice(0, 10), m: String(x.m || ''), at: String(x.at || '') })) };   // ✅ V20 강CRM은 약속을 완료하면 칸을 비우고 '완료한 약속'(promDone)으로 옮김
     }
     return out;
   },
